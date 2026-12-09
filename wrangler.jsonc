@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": "worker.ts",
+  "name": "thoofaan",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public", "no_handle_cross_request_promise_resolution"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    { "binding": "WORKER_SELF_REFERENCE", "service": "thoofaan" }
+  ],
+  "routes": [
+    { "pattern": "thoofaan.com", "custom_domain": true },
+    { "pattern": "www.thoofaan.com", "custom_domain": true }
+  ],
+  "kv_namespaces": [{ "binding": "SOCIAL_CACHE", "id": "0287b8f954b94720878113b9865b89a4" }],
+  // Refreshes one official X account per run, so the saved posts stay current without tripping X's rate limit.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true }
+}
