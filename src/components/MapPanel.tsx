@@ -167,9 +167,9 @@ type Props = { storm: StormPayload | undefined; selected: AtollCode; locale: Loc
 
 // Fill strengths match the map's 34, 50 and 64 kt radius layers.
 const WIND_REACH = [
-  { label: "63+", fill: 7, dashed: true },
-  { label: "93+", fill: 16, dashed: false },
-  { label: "118+", fill: 30, dashed: false },
+  { label: "63+", v: "--wind-2", fill: 14, dashed: true },
+  { label: "93+", v: "--wind-3", fill: 22, dashed: false },
+  { label: "118+", v: "--wind-4", fill: 32, dashed: false },
 ];
 
 const INTENSITY_BANDS = [
@@ -180,27 +180,31 @@ const INTENSITY_BANDS = [
 
 function TrackLegend({ t }: { t: Dictionary }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-line px-3 py-2 text-2xs text-ink-3" dir="ltr">
-      <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 bg-storm" />{t.map.pastTrack}</span>
-      <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-storm" />{t.map.forecast}</span>
-      <span className="inline-flex items-center gap-1.5 tnum">
-        {t.map.windReach}
-        {WIND_REACH.map((w) => (
-          <span key={w.label} className="inline-flex items-center gap-1">
-            <span className={`size-3 rounded-sm border border-storm ${w.dashed ? "border-dashed" : ""}`} style={{ background: `color-mix(in srgb, var(--storm) ${w.fill}%, transparent)` }} aria-hidden="true" />
-            {w.label}
-          </span>
-        ))}
-      </span>
-      <span className="inline-flex items-center gap-1.5 tnum">
-        {INTENSITY_BANDS.map((b) => (
-          <span key={b.v} className="inline-flex items-center gap-1">
-            <span className="size-2.5 rounded-full border border-storm" style={{ background: `var(${b.v})` }} aria-hidden="true" />
-            {b.label}
-          </span>
-        ))}
-        <span>{t.common.kmh}</span>
-      </span>
+    <div className="border-b border-line px-3 py-2 text-2xs text-ink-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5" dir="ltr">
+        <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 bg-storm" />{t.map.pastTrack}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-0 w-4 border-t-2 border-dashed border-storm" />{t.map.forecast}</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-4 rounded-sm border-2 border-dotted border-ink-3" />{t.map.trackError}</span>
+        <span className="inline-flex items-center gap-1.5 tnum">
+          {t.map.windReach}
+          {WIND_REACH.map((w) => (
+            <span key={w.label} className="inline-flex items-center gap-1">
+              <span className={`size-3 rounded-sm border ${w.dashed ? "border-dashed" : ""}`} style={{ borderColor: `var(${w.v})`, background: `color-mix(in srgb, var(${w.v}) ${w.fill}%, transparent)` }} aria-hidden="true" />
+              {w.label}
+            </span>
+          ))}
+        </span>
+        <span className="inline-flex items-center gap-1.5 tnum">
+          {INTENSITY_BANDS.map((b) => (
+            <span key={b.v} className="inline-flex items-center gap-1">
+              <span className="size-2.5 rounded-full border border-storm" style={{ background: `var(${b.v})` }} aria-hidden="true" />
+              {b.label}
+            </span>
+          ))}
+          <span>{t.common.kmh}</span>
+        </span>
+      </div>
+      <p className="mt-1">{t.map.trackErrorNote}</p>
     </div>
   );
 }
@@ -294,7 +298,7 @@ export function MapPanel({ storm, selected, locale, t }: Props) {
             storm={storm}
             selected={selected}
             locale={locale}
-            labels={{ now: t.common.now, kmh: t.common.kmh }}
+            labels={{ now: t.common.now, kmh: t.common.kmh, unavailable: t.map.unavailable }}
             overlay={overlay}
             satUrl={satUrl}
             atollValues={atollValues}
