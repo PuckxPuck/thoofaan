@@ -20,31 +20,71 @@ from shapely.strtree import STRtree
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / ".cache" / "islands"
 OUT = ROOT / "public" / "islands"
-BBOX = (1.7, 72.6, 4.3, 73.85)  # south, west, north, east
-GOOGLE_TILES = ["3b3", "3b5"]  # S2 level-4 cells covering the area
+BBOX = (-0.8, 72.5, 7.2, 73.9)  # south, west, north, east: the whole country
+# S2 level-4 cells covering the country. 3b1 is mostly India (1.6 GB) and only clips the north-east
+# corner, so every tile is streamed and only rows inside BBOX are cached.
+GOOGLE_TILES = ["24b", "3b1", "3b3", "3b5", "3b7"]
 MIN_CONFIDENCE = 0.7
 SIMPLIFY_M = 0.6
 DEFAULT_HEIGHT_M = 4.0
 USER_AGENT = "thoofaan-island-pipeline"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 
-# Inhabited islands in the atolls with the highest gale chance from Kaani, keyed by OSM English name.
-# A (name, lat) pair disambiguates islands that share a name across atolls.
+# Inhabited islands, keyed by OSM English name. A (name, lat) pair disambiguates islands that share a
+# name; the lat is the outline's centroid. Industrial, airport and resort islands are left out.
 ISLANDS = {
-    "L": ["Gan", "Fonadhoo", "Isdhoo", "Maavah", "Dhanbidhoo", "Maamendhoo", "Maabaidhoo", "Kunahandhoo", ("Hithadhoo", 1.797), ("Mandoo", 2.012)],
+    "L": [("Gan", 1.912), "Fonadhoo", "Isdhoo", "Maavah", "Dhanbidhoo", ("Maamendhoo", 1.817), "Maabaidhoo", "Kunahandhoo", ("Hithadhoo", 1.797), ("Mandoo", 2.012)],
     "TH": [("Guraidhoo", 2.325), "Veymandoo", "Vilufushi", "Thimarafushi", "Madifushi", "Hirilandhoo", "Kinbidhoo", "Dhiyamigili",
-           "Kandoodhoo", ("Omadhoo", 2.168), "Gaadhiffushi", "Burunee", "Vandhoo"],
+           ("Kandoodhoo", 2.321), ("Omadhoo", 2.168), "Gaadhiffushi", "Burunee", "Vandhoo"],
     "DH": ["Kudahuvadhoo", "Hulhudheli", "Maaenboodhoo", ("Meedhoo", 2.998), "Rinbudhoo", "Bandidhoo"],
-    "F": ["Nilandhoo", "Bileddhoo", "Magoodhoo", "Feeali", "Dharanboodhoo"],
-    "M": ["Mulah", "Muli", "Kolhufushi", "Dhiggaru", "Naalaafushi", "Maduvvaree", "Veyvah", "Raimmandhoo"],
-    "V": ["Felidhoo", "Keyodhoo", ("Thinadhoo", 3.488), "Rakeedhoo", "Fulidhoo"],
+    "F": [("Nilandhoo", 3.057), "Bileddhoo", ("Magoodhoo", 3.077), "Feeali", "Dharanboodhoo"],
+    "M": ["Mulah", "Muli", "Kolhufushi", "Dhiggaru", "Naalaafushi", ("Maduvvaree", 3.105), ("Veyvah", 2.956), "Raimmandhoo"],
+    "V": ["Felidhoo", ("Keyodhoo", 3.462), ("Thinadhoo", 3.488), "Rakeedhoo", "Fulidhoo"],
+    "HA": [("Thuraakunu", 7.1043), ("Uligan", 7.082), ("Mulhadhoo", 7.0124), ("Hoarafushi", 6.9789), ("Kelaa", 6.9547), ("Ihavandhoo", 6.9546),
+           ("Vashafaru", 6.8975), ("Filladhoo", 6.8894), ("Dhidhdhoo", 6.8869), ("Maarandhoo", 6.8527), ("Thakandhoo", 6.8441), ("Muraidhoo", 6.8379),
+           ("Utheemu", 6.8349), ("Baarah", 6.8164)],
+    "HDH": [("Hanimaadhoo", 6.7561), ("Naavaidhoo", 6.7469), ("Finey", 6.7459), ("Hirimaradhoo", 6.7248), ("Nellaidhoo", 6.715), ("Nolhivaranfaru", 6.6974),
+            ("Naagoashi", 6.6701), ("Kurinbi", 6.6657), ("Nolhivaram", 6.6624), ("Kulhudhuffushi", 6.6232), ("Kumundhoo", 6.5721), ("Vaikaradhoo", 6.5497),
+            ("Neykurendhoo", 6.5431), ("Makunudhoo", 6.4096)],
+    "SH": [("Kanditheemu", 6.4403), ("Noomaraa", 6.4341), ("Goidhoo", 6.4301), ("Feydhoo", 6.3605), ("Feevah", 6.3492), ("Bileffahi", 6.3379),
+           ("Foakaidhoo", 6.3266), ("Milandhoo", 6.2863), ("Narudhoo", 6.2643), ("Maroshi", 6.2096), ("Lhaimagu", 6.1641), ("Funadhoo", 6.1524),
+           ("Komandoo", 6.054), ("Maaungoodhoo", 6.0368)],
+    "N": [("Henbadhoo", 5.9676), ("Kendhikulhudhoo", 5.9526), ("Maalhendhoo", 5.9012), ("Kudafari", 5.8829), ("Landhoo", 5.8816), ("Maafaru", 5.8252),
+          ("Lhohi", 5.8162), ("Miladhoo", 5.7904), ("Magoodhoo", 5.7764), ("Manadhoo", 5.7657), ("Holhudhoo", 5.7549), ("Foddhoo", 5.7437), ("Velidhoo", 5.6645)],
+    "R": [("Alifushi", 5.9673), ("Vaadhoo", 5.8566), ("Rasgetheemu", 5.8077), ("Angolhitheemu", 5.7927), ("Hulhudhuffaaru", 5.765), ("Ungoofaaru", 5.6692),
+          ("Dhuvaafaru", 5.6287), ("Maakurathu", 5.6061), ("Rasmaadhoo", 5.563), ("Innamaadhoo", 5.5496), ("Maduvvaree", 5.4862), ("Inguraidhoo", 5.477),
+          ("Fainu", 5.4634), ("Meedhoo", 5.4581), ("Kinolhas", 5.4484)],
+    "B": [("Kudarikilu", 5.3003), ("Kamadhoo", 5.2819), ("Kendhoo", 5.2753), ("Kihaadhoo", 5.2151), ("Dhonfanu", 5.1878), ("Dharavandhoo", 5.1573),
+          ("Maalhos", 5.1346), ("Eydhafushi", 5.1026), ("Thulhaadhoo", 5.0216), ("Hithaadhoo", 5.0072), ("Fulhadhoo", 4.8849), ("Fehendhoo", 4.8816),
+          ("Goidhoo", 4.873)],
+    "LH": [("Hinnavaru", 5.4926), ("Naifaru", 5.4454), ("Maafilaafushi", 5.3626), ("Kurendhoo", 5.3338), ("Olhuvelifushi", 5.2785)],
+    "K": [("Kaashidhoo", 4.9558), ("Gaafaru", 4.7362), ("Dhiffushi", 4.4417), ("Thulusdhoo", 4.373), ("Huraa", 4.3335), ("Himmafushi", 4.3081),
+          ("Gulhi", 3.9898), ("Maafushi Island", 3.9409), ("Guraidhoo", 3.9014)],
+    "AA": [("Thoddoo", 4.4372), ("Rasdhoo", 4.263), ("Ukulhas", 4.2151), ("Mathiveri", 4.1919), ("Bodufolhudhoo", 4.1856), ("Feridhoo", 4.051),
+           ("Maalhos", 3.9863), ("Himandhoo", 3.9206)],
+    "ADH": [("Hangnaameedhoo", 3.8493), ("Omadhoo", 3.7916), ("Kunburudhoo", 3.7756), ("Mahibadhoo", 3.7573), ("Mandhoo", 3.698), ("Dhangethi", 3.6074),
+            ("Dhigurah", 3.5301), ("Fenfushi", 3.4893), ("Didhdhoo", 3.4842), ("Maamigili", 3.4742)],
+    "GA": [("Kolamaafushi", 0.8379), ("Villingili", 0.7566), ("Maamendhoo", 0.7141), ("Nilandhoo", 0.6363), ("Dhaandhoo", 0.621), ("Dhevvadhoo", 0.5571),
+           ("Kondey", 0.4986), ("Gemanafushi", 0.4426), ("Kanduhulhudhoo", 0.3512)],
+    "GDH": [("Thinadhoo", 0.5325), ("Madaveli", 0.4586), ("Hoandedhdhoo", 0.4444), ("Nadellaa", 0.2935), ("Gadhdhoo", 0.2901), ("Rathafandhoo", 0.2527),
+            ("Vaadhoo", 0.2274), ("Fiyoaree", 0.2216), ("Fares Maathodaa", 0.1997)],
+    "GN": [("Fuvahmulah", -0.2957)],
+    "S": [("Hulhumeedhoo", -0.5893), ("Hithadhoo", -0.6102), ("Gan", -0.6941)],
 }
 # Islands with no named place outline in OSM: found by a point on land, from place outlines or the coastline.
 # name: (lat, lon, Dhivehi name)
 ISLANDS_BY_POINT = {
     "K": {"Malé": (4.1755, 73.5093, "މާލެ"), "Hulhumalé": (4.2140, 73.5400, "ހުޅުމާލެ"), "Villimalé": (4.1732, 73.4852, "ވިލިމާލެ")},
 }
-DISPLAY_NAMES = {"Mandoo": "Mundoo", "Burunee": "Buruni", "Maduvvaree": "Maduvvari"}
+DISPLAY_NAMES = {
+    "Mandoo": "Mundoo", "Burunee": "Buruni", "Maduvvaree": "Maduvvari",
+    "Uligan": "Uligamu", "Maafushi Island": "Maafushi", "Didhdhoo": "Dhihdhoo", "Fares Maathodaa": "Fares-Maathodaa",
+}
+# Dhivehi names for islands whose OSM outline has no name:dv, keyed by display name.
+NAMES_DV = {
+    "Thuraakunu": "ތުރާކުނު", "Uligamu": "އުލިގަމު", "Naavaidhoo": "ނައިވާދޫ", "Hirimaradhoo": "ހިރިމަރަދޫ", "Nellaidhoo": "ނެއްލައިދޫ",
+    "Maafushi": "މާފުށި", "Mandhoo": "މަންދޫ", "Dhigurah": "ދިގުރަށް", "Maamigili": "މާމިގިލި", "Mundoo": "މުންޑޫ",
+}
 
 
 def fetch(url: str, path: Path, data: bytes | None = None) -> Path:
@@ -104,7 +144,30 @@ def pick(outlines, name, lat):
         matches = [m for m in matches if abs(m[1].centroid.y - lat) < 0.01]
     if not matches:
         sys.exit(f"island not found: {name} {lat or ''}")
+    if lat is None and len({round(g.centroid.y, 2) for _, g in matches}) > 1:
+        sys.exit(f"{name} matches islands at lat {sorted(round(g.centroid.y, 4) for _, g in matches)}; give a (name, lat) pair")
     return max(matches, key=lambda m: m[1].area)
+
+
+def fetch_buildings(tile: str) -> Path:
+    """Stream one Open Buildings tile and cache only the rows inside BBOX."""
+    path = CACHE / f"{tile}_bbox.csv.gz"
+    if path.exists():
+        return path
+    s, w, n, e = BBOX
+    url = f"https://storage.googleapis.com/open-buildings-data/v3/polygons_s2_level_4_gzip/{tile}_buildings.csv.gz"
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with urllib.request.urlopen(req, timeout=300) as res, gzip.open(res, "rt") as src, gzip.open(tmp, "wt", newline="") as dst:
+        reader = csv.reader(src)
+        writer = csv.writer(dst)
+        writer.writerow(next(reader))
+        for row in reader:  # latitude, longitude, ...
+            if s <= float(row[0]) <= n and w <= float(row[1]) <= e:
+                writer.writerow(row)
+    tmp.rename(path)
+    return path
 
 
 def to_local(lon0: float, lat0: float):
@@ -132,9 +195,9 @@ def main() -> None:
             chosen.append({"atoll": atoll, "name": name, "tags": {"name:dv": name_dv}, "geom": geom, "buildings": []})
 
     tree = STRtree([c["geom"] for c in chosen])
+    csv.field_size_limit(10**9)
     for tile in GOOGLE_TILES:
-        path = fetch(f"https://storage.googleapis.com/open-buildings-data/v3/polygons_s2_level_4_gzip/{tile}_buildings.csv.gz", CACHE / f"{tile}.csv.gz")
-        csv.field_size_limit(10**9)
+        path = fetch_buildings(tile)
         with gzip.open(path, "rt") as f:
             for row in csv.DictReader(f):
                 if float(row["confidence"]) < MIN_CONFIDENCE:
@@ -170,7 +233,7 @@ def main() -> None:
         doc = {
             "slug": slug,
             "name": c["name"],
-            "nameDv": c["tags"].get("name:dv", ""),
+            "nameDv": c["tags"].get("name:dv") or NAMES_DV.get(c["name"], ""),
             "atoll": c["atoll"],
             "lat": round(centroid.y, 6),
             "lon": round(centroid.x, 6),
