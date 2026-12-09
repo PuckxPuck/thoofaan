@@ -92,3 +92,9 @@ export function imdCategory(windKt: number): StormCategory | null {
   if (windKt >= 17) return "depression";
   return null;
 }
+
+// Point a distance along a bearing; flat-earth step, accurate to well under a kilometre at these distances.
+export function destination(lat: number, lon: number, bearing: number, km: number): [number, number] {
+  const b = toRad(bearing);
+  return [lon + (km * Math.sin(b)) / (111.32 * Math.cos(toRad(lat))), lat + (km * Math.cos(b)) / 110.574];
+}

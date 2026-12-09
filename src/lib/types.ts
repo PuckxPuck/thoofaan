@@ -121,3 +121,16 @@ export type WindHour = { time: string; speedKmh: number; gustKmh: number | null;
 export type ModelSeries = { model: string; label: string; hours: WindHour[] };
 export type IslandWindPayload = { ok: boolean; slug: string; models: ModelSeries[]; fetchedAt: string };
 export type StormWindHour = WindHour & { distanceKm: number };
+// Directions are where the waves come FROM, degrees clockwise from north. seaLevelM is relative to global mean sea level.
+export type SeaHour = {
+  time: string;
+  seaLevelM: number | null;
+  waveM: number | null;
+  wavePeriodS: number | null;
+  waveFromDeg: number | null;
+  swellM: number | null;
+  swellPeriodS: number | null;
+  swellFromDeg: number | null;
+  windWaveM: number | null;
+};
+export type IslandSeaPayload = { ok: boolean; slug: string; hours: SeaHour[]; fetchedAt: string };

@@ -2,7 +2,8 @@ import type { WindRadius } from "./types";
 
 // Builds the area swept by winds of one strength along the forecast track. JTWC gives quadrant
 // radii only every 12 hours, so position and radii are interpolated hourly and the outline is
-// traced along the left and right edges of the storm, with the current and last shapes as caps.
+// traced along the left and right edges of the storm. Caps use the same support function as the
+// edges, a smooth hull of the quadrant shape, so they meet the edges without corners or spikes.
 
 type Quadrants = WindRadius["quadrantsKm"];
 type Sample = { lat: number; lon: number; q: Quadrants };
@@ -103,7 +104,7 @@ function outline(run: Sample[]): number[][] {
   if (run.length === 1) {
     const s = run[0];
     const ring: number[][] = [];
-    for (let b = 0; b <= 360; b += CAP_STEP_DEG) ring.push(offset(s, b, radiusAt(s.q, b)));
+    for (let b = 0; b <= 360; b += CAP_STEP_DEG) ring.push(offset(s, b, reach(s.q, b)));
     return ring;
   }
   const headings = run.map((s, i) => bearing(i === run.length - 1 ? run[i - 1] : s, i === run.length - 1 ? s : run[i + 1]));
@@ -113,12 +114,12 @@ function outline(run: Sample[]): number[][] {
   const end = run.at(-1)!;
   const endHeading = headings.at(-1)!;
   const frontCap: number[][] = [];
-  for (let d = 90; d >= -90; d -= CAP_STEP_DEG) frontCap.push(offset(end, endHeading + d, radiusAt(end.q, endHeading + d)));
+  for (let d = 90; d >= -90; d -= CAP_STEP_DEG) frontCap.push(offset(end, endHeading + d, reach(end.q, endHeading + d)));
 
   const start = run[0];
   const startHeading = headings[0];
   const backCap: number[][] = [];
-  for (let d = -90; d >= -270; d -= CAP_STEP_DEG) backCap.push(offset(start, startHeading + d, radiusAt(start.q, startHeading + d)));
+  for (let d = -90; d >= -270; d -= CAP_STEP_DEG) backCap.push(offset(start, startHeading + d, reach(start.q, startHeading + d)));
 
   const ring = [...right, ...frontCap, ...left.reverse(), ...backCap];
   ring.push(ring[0]);

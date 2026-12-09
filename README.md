@@ -62,4 +62,6 @@ Needs the KV namespace in `wrangler.jsonc`.
 
 Storm data from JTWC and IMD. Alerts from MET Maldives. Forecasts from [Open-Meteo](https://open-meteo.com). Satellite imagery © EUMETSAT. Basemap from [OpenFreeMap](https://openfreemap.org), © OpenStreetMap contributors. Cameras by SkylineWebcams and the island councils.
 
+The island files in `public/islands` are built by `scripts/islands/build_islands.py`: building footprints from [Google Open Buildings](https://sites.research.google/open-buildings/) (CC BY 4.0) and island outlines from OpenStreetMap, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/).
+
 Not an official warning service. Follow MET Maldives and NDMA for decisions.

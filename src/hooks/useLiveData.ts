@@ -1,7 +1,7 @@
 "use client";
 
 import useSWR from "swr";
-import type { AlertsPayload, ConditionsPayload, EnsemblePayload, IslandWindPayload, LivePayload, SatellitePayload, NewsPayload, ObservationsPayload, PostsPayload, StormPayload } from "@/lib/types";
+import type { AlertsPayload, ConditionsPayload, EnsemblePayload, IslandSeaPayload, IslandWindPayload, LivePayload, SatellitePayload, NewsPayload, ObservationsPayload, PostsPayload, StormPayload } from "@/lib/types";
 
 async function fetcher<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -31,3 +31,5 @@ export const useEnsemble = () => useFeed<EnsemblePayload>("/api/ensemble", 30);
 export const useSatellite = () => useFeed<SatellitePayload>("/api/satellite", 10);
 export const useIslandWind = (slug: string | null) =>
   useFeed<IslandWindPayload>(slug ? `/api/island-wind?slug=${encodeURIComponent(slug)}` : null, 30);
+export const useIslandSea = (slug: string | null) =>
+  useFeed<IslandSeaPayload>(slug ? `/api/island-sea?slug=${encodeURIComponent(slug)}` : null, 30);

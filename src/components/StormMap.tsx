@@ -10,6 +10,7 @@ import { formatWeekday, formatTime, formatNumber } from "@/lib/format";
 import { KT_TO_KMH } from "@/lib/geo";
 import { STYLE_DARK, STYLE_LIGHT } from "@/lib/mapStyle";
 import { SAT_CORNERS } from "@/lib/satellite";
+import { trackCone } from "@/lib/cone";
 import { windSwaths } from "@/lib/swath";
 import type { StormPayload } from "@/lib/types";
 import { windBand } from "./ApproachStrip";
@@ -23,7 +24,7 @@ type Props = {
   storm: StormPayload | undefined;
   selected: AtollCode;
   locale: Locale;
-  labels: { now: string; kmh: string };
+  labels: { now: string; kmh: string; unavailable: string };
   overlay: MapOverlay;
   satUrl: string | null;
   atollValues: AtollValues | null;
@@ -38,7 +39,7 @@ function cssVar(name: string): string {
 }
 
 
-function stormGeoJson(storm: StormPayload | undefined, locale: Locale, labels: Props["labels"]) {
+function stormGeoJson(storm: StormPayload | undefined, locale: Locale, labels: { now: string; kmh: string }) {
   const track = storm?.track ?? [];
   const toCoord = (p: { lon: number; lat: number }) => [p.lon, p.lat];
   const kmh = (kt: number | null) => (kt == null ? null : kt * KT_TO_KMH);
@@ -77,6 +78,7 @@ function stormGeoJson(storm: StormPayload | undefined, locale: Locale, labels: P
         : [],
     },
     cone: windSwaths(storm?.windRadii ?? []),
+    uncertainty: trackCone(track),
   };
 }
 
@@ -107,21 +109,33 @@ export function StormMap({ storm, selected, locale, labels, overlay, satUrl, ato
   const mapRef = useRef<MapLibre | null>(null);
   const fitted = useRef(false);
   const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
   const dark = usePrefersDark();
   const { now: nowLabel, kmh: kmhLabel } = labels;
 
   useEffect(() => {
     if (!container.current) return;
-    const map = new MapLibre({
-      container: container.current,
-      style: dark ? STYLE_DARK : STYLE_LIGHT,
-      center: [74.5, 3.5],
-      zoom: 4.4,
-      attributionControl: false,
-      cooperativeGestures: true,
-    });
+    let map: MapLibre;
+    try {
+      map = new MapLibre({
+        container: container.current,
+        style: dark ? STYLE_DARK : STYLE_LIGHT,
+        center: [74.5, 3.5],
+        zoom: 4.4,
+        attributionControl: false,
+        cooperativeGestures: true,
+      });
+    } catch (error) {
+      console.warn(error);
+      // MapLibre throws here when WebGL is unavailable; this is the only place that failure is known.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFailed(true);
+      return;
+    }
     map.addControl(new NavigationControl({ showCompass: false }), "top-right");
     map.addControl(new AttributionControl({ compact: true }), "bottom-right");
+    // Compact attribution opens on load and covers the legend on phones.
+    map.once("load", () => container.current?.querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show"));
     mapRef.current = map;
     fitted.current = false;
     setReady(false);
@@ -129,10 +143,12 @@ export function StormMap({ storm, selected, locale, labels, overlay, satUrl, ato
     map.on("load", () => {
       const storm = cssVar("--storm");
       const ink = cssVar("--ink");
+      const ink2 = cssVar("--ink-2");
       const ink3 = cssVar("--ink-3");
       const surface = cssVar("--surface");
       const bandColor = ["match", ["get", "band"], ...BAND_VARS.flatMap((v, i) => [i, cssVar(v)]), cssVar("--wind-1")] as unknown as string;
 
+      map.addSource("uncertainty", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addSource("cone", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addSource("past", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addSource("forecast", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -142,11 +158,12 @@ export function StormMap({ storm, selected, locale, labels, overlay, satUrl, ato
       map.addSource("sat", { type: "image", url: satUrl ?? BLANK_IMAGE, coordinates: SAT_CORNERS });
       map.addLayer({ id: "sat", type: "raster", source: "sat", layout: { visibility: "none" }, paint: { "raster-opacity": 0.9, "raster-fade-duration": 0 } });
 
+      map.addLayer({ id: "uncertainty-line", type: "line", source: "uncertainty", paint: { "line-color": ink2, "line-width": 1.5, "line-dasharray": [0.5, 2.5] }, layout: { "line-cap": "round", "line-join": "round" } });
       map.addLayer({ id: "cone-fill", type: "fill", source: "cone", paint: {
-        "fill-color": storm,
-        "fill-opacity": ["match", ["get", "threshold"], 64, 0.3, 50, 0.16, 0.07],
+        "fill-color": ["match", ["get", "threshold"], 64, cssVar("--wind-4"), 50, cssVar("--wind-3"), cssVar("--wind-2")] as unknown as string,
+        "fill-opacity": ["match", ["get", "threshold"], 64, 0.32, 50, 0.22, 0.14],
       } });
-      map.addLayer({ id: "cone-line", type: "line", source: "cone", filter: ["==", ["get", "threshold"], 34], paint: { "line-color": storm, "line-width": 1, "line-dasharray": [2, 2], "line-opacity": 0.7 } });
+      map.addLayer({ id: "cone-line", type: "line", source: "cone", filter: ["==", ["get", "threshold"], 34], paint: { "line-color": cssVar("--wind-2"), "line-width": 1, "line-dasharray": [2, 2], "line-opacity": 0.7 } });
       map.addLayer({ id: "past-line", type: "line", source: "past", paint: { "line-color": storm, "line-width": 2.5 }, layout: { "line-cap": "round" } });
       map.addLayer({ id: "forecast-line", type: "line", source: "forecast", paint: { "line-color": storm, "line-width": 2, "line-dasharray": [1.5, 1.5] } });
       map.addLayer({ id: "atoll-dots", type: "circle", source: "atolls", paint: {
@@ -214,6 +231,7 @@ export function StormMap({ storm, selected, locale, labels, overlay, satUrl, ato
     if (!map || !ready) return;
     {
       const data = stormGeoJson(storm, locale, { now: nowLabel, kmh: kmhLabel });
+      (map.getSource("uncertainty") as GeoJSONSource | undefined)?.setData(data.uncertainty);
       (map.getSource("cone") as GeoJSONSource | undefined)?.setData(data.cone);
       (map.getSource("past") as GeoJSONSource | undefined)?.setData(data.past);
       (map.getSource("forecast") as GeoJSONSource | undefined)?.setData(data.forecast);
@@ -255,5 +273,6 @@ export function StormMap({ storm, selected, locale, labels, overlay, satUrl, ato
     if (showSat) (map.getSource("sat") as ImageSource | undefined)?.updateImage({ url: satUrl, coordinates: SAT_CORNERS });
   }, [overlay, satUrl, ready]);
 
+  if (failed) return <p className="px-3 py-6 text-sm text-ink-3">{labels.unavailable}</p>;
   return <div ref={container} className="h-full w-full" />;
 }

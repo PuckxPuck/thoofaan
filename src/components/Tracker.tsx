@@ -13,12 +13,14 @@ import { AlertPanel, alertFor } from "./AlertPanel";
 import { AtollPanel } from "./AtollPanel";
 import { AtollTable } from "./AtollTable";
 import { Cameras } from "./Cameras";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { IslandWind } from "./IslandWind";
 import { MapPanel } from "./MapPanel";
 import { News } from "./News";
 import { Observed } from "./Observed";
 import { OfficialPosts } from "./OfficialPosts";
 import { Safety } from "./Safety";
-import { Section } from "./Section";
+import { Section, Unavailable } from "./Section";
 import { StormPanel } from "./StormPanel";
 import { TopBar } from "./TopBar";
 
@@ -57,7 +59,9 @@ export function Tracker({ locale }: { locale: Locale }) {
             />
           </div>
           <div id="map" className="h-[max(600px,80svh)] scroll-mt-20 sm:h-[600px] lg:sticky lg:top-20 lg:col-span-7 lg:row-start-1 lg:h-[calc(100dvh-7rem)] lg:max-h-[820px]">
-            <MapPanel storm={storm.data} selected={atoll.code} locale={locale} t={t} />
+            <ErrorBoundary fallback={<Unavailable text={t.common.unavailable} />}>
+              <MapPanel storm={storm.data} selected={atoll.code} locale={locale} t={t} />
+            </ErrorBoundary>
           </div>
         </div>
 
@@ -79,6 +83,10 @@ export function Tracker({ locale }: { locale: Locale }) {
             t={t}
           />
         </Section>
+
+        <ErrorBoundary fallback={<Unavailable text={t.common.unavailable} />}>
+          <IslandWind storm={storm.data} samples={samples} locale={locale} t={t} />
+        </ErrorBoundary>
 
         <div id="updates" className="grid scroll-mt-20 grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-12 lg:gap-6">
           <Section id="news" title={t.news.title} className="lg:col-span-7">
