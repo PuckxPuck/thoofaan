@@ -7,9 +7,10 @@
     "build": "node scripts/copy-maplibre-worker.mjs && next build",
     "start": "next start",
     "lint": "eslint .",
+    "test": "vitest run",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",
@@ -30,6 +31,7 @@
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
+    "vitest": "^5.1.2",
     "wrangler": "^4.171.1"
   },
   "packageManager": "pnpm@11.21.0"
